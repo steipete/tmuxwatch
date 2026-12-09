@@ -37,6 +37,34 @@ func TestListSessionsNoServer(t *testing.T) {
 	}
 }
 
+func TestListSessionsCountsEveryAttachedClient(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		attached string
+		want     bool
+	}{
+		{attached: "0", want: false},
+		{attached: "1", want: true},
+		{attached: "2", want: true},
+	} {
+		c := &Client{bin: "tmux", run: func(context.Context, string, ...string) ([]byte, error) {
+			line := "$1\tone\t" + tc.attached + "\t1\t1\n"
+			return []byte(line), nil
+		}}
+		sessions, err := c.listSessions(context.Background())
+		if err != nil {
+			t.Fatalf("attached %s: %v", tc.attached, err)
+		}
+		if len(sessions) != 1 {
+			t.Fatalf("attached %s: got %d sessions", tc.attached, len(sessions))
+		}
+		if sessions[0].Attached != tc.want {
+			t.Fatalf("attached %s: Attached=%v, want %v", tc.attached, sessions[0].Attached, tc.want)
+		}
+	}
+}
+
 func TestListWindowsNoServer(t *testing.T) {
 	t.Parallel()
 
