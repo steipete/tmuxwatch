@@ -32,6 +32,7 @@ func (m *Model) View() tea.View {
 		headerParts = append(headerParts, renderSearchSummary(m.searchQuery))
 	}
 
+	m.rebindDetailTab()
 	m.setActiveTab(m.activeTab)
 	if tabBar := m.renderTabBar(targetWidth); tabBar != "" {
 		headerParts = append(headerParts, tabBar)

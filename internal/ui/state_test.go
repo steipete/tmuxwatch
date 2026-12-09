@@ -99,6 +99,30 @@ func TestEnterDetailSkipsAHiddenSession(t *testing.T) {
 	}
 }
 
+func TestShrinkingSessionListKeepsTheOpenDetailSession(t *testing.T) {
+	t.Parallel()
+
+	m := &Model{sessions: []tmux.Session{
+		{ID: "s1", Name: "one"},
+		{ID: "s2", Name: "two"},
+		{ID: "s3", Name: "three"},
+	}}
+	m.enterDetail("s2")
+	m.sessions = []tmux.Session{{ID: "s2", Name: "two"}, {ID: "s3", Name: "three"}}
+	m.rebindDetailTab()
+	m.setActiveTab(m.activeTab)
+	if m.detailSession != "s2" || m.focusedSession != "s2" || m.cursorSession != "s2" {
+		t.Fatalf("detail=%q focus=%q cursor=%q", m.detailSession, m.focusedSession, m.cursorSession)
+	}
+
+	m.sessions = []tmux.Session{{ID: "s3", Name: "three"}}
+	m.rebindDetailTab()
+	m.setActiveTab(m.activeTab)
+	if m.viewMode != viewModeOverview || m.detailSession != "" || m.focusedSession != "" {
+		t.Fatalf("missing detail view=%v detail=%q focus=%q", m.viewMode, m.detailSession, m.focusedSession)
+	}
+}
+
 func TestSwitchingDetailTabMovesKeyTarget(t *testing.T) {
 	t.Parallel()
 	m := &Model{sessions: []tmux.Session{{ID: "s1", Name: "one"}, {ID: "s2", Name: "two"}}}
