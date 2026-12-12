@@ -2,7 +2,7 @@ module github.com/steipete/tmuxwatch
 
 go 1.25.12
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.1

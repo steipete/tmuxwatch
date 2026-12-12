@@ -78,7 +78,7 @@ mouse              click `[^]/[v]` to maximise/restore, `[-]/[+]` to collapse/ex
 The UI intentionally avoids third-party “magic”; it leans on Bubble Tea + Lip Gloss primitives so behaviour is explicit.
 
 ## Development Workflow
-The source language minimum remains Go 1.25.12; `go.mod` selects patched Go 1.27.4. CI tests Go 1.26.11 and 1.27.4. Release builds use patched Go 1.26.11 to retain macOS 12 support. Nix builds use the Go compiler provided by the locked Nix package set.
+The source language minimum remains Go 1.25.12; `go.mod` selects patched Go 1.27.5. CI tests Go 1.26.12 and 1.27.5. Release builds use patched Go 1.26.12 to retain macOS 12 support. Nix builds use the Go compiler provided by the locked Nix package set.
 
 Use the pnpm scripts to mirror the Go tooling:
 ```sh
@@ -118,3 +118,5 @@ Guidelines live in `docs/idiomatic-go.md`; treat it as required reading. Key poi
 Released under the [MIT License](./LICENSE).
 
 Initial pane previews establish a baseline without marking old sessions active. Only later successful output changes refresh preview activity. Detail shortcuts ignore sessions excluded by hiding or search.
+
+Sessions with multiple attached clients are excluded from stale cleanup. An open detail view follows its session when the list changes, and returns to the overview if that session disappears.

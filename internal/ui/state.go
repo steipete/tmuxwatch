@@ -44,6 +44,7 @@ func (m *Model) tabTitles() []string {
 // renderTabBar produces the tab strip view based on the active selection.
 func (m *Model) renderTabBar(width int) string {
 	titles := m.tabTitles()
+	m.rebindDetailTab()
 	m.applyActiveTabSelection(len(titles))
 	if len(titles) == 0 {
 		return ""
@@ -153,6 +154,24 @@ func (m *Model) indexForSession(id string) int {
 		}
 	}
 	return 0
+}
+
+// rebindDetailTab keeps an open detail view on the same session after the
+// filtered list shrinks. A numeric tab index would otherwise land on a
+// different session.
+func (m *Model) rebindDetailTab() {
+	if m.viewMode != viewModeDetail {
+		return
+	}
+	m.tabTitles()
+	idx := m.indexForSession(m.detailSession)
+	if idx == 0 {
+		m.leaveDetail(true)
+		m.focusedSession = ""
+		m.cursorSession = ""
+		return
+	}
+	m.activeTab = idx
 }
 
 func (m *Model) applyActiveTabSelection(length int) {
