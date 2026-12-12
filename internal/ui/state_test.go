@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
+	zone "github.com/steipete/tmuxwatch/internal/zone"
 )
 
 // TestTabTitles ensures detail tabs appear alongside the overview tab.
@@ -96,6 +97,24 @@ func TestEnterDetailSkipsAHiddenSession(t *testing.T) {
 	visible.enterDetail("s2")
 	if visible.focusedSession != "s2" || visible.detailSession != "s2" || visible.activeTab != 2 || visible.viewMode != viewModeDetail {
 		t.Fatalf("visible detail focus=%q detail=%q view=%v tab=%d", visible.focusedSession, visible.detailSession, visible.viewMode, visible.activeTab)
+	}
+}
+
+func TestShrinkingSessionListKeepsTheOpenDetailSession(t *testing.T) {
+	zone.NewGlobal()
+	m := NewModel(nil, 0, nil, false)
+	m.width, m.height = 120, 40
+	m.sessions = []tmux.Session{{ID: "s1", Name: "one"}, {ID: "s2", Name: "two"}, {ID: "s3", Name: "three"}}
+	m.enterDetail("s2")
+	m.sessions = []tmux.Session{{ID: "s2", Name: "two"}, {ID: "s3", Name: "three"}}
+	m.View()
+	if m.detailSession != "s2" || m.focusedSession != "s2" || m.cursorSession != "s2" {
+		t.Fatalf("detail=%q focus=%q cursor=%q", m.detailSession, m.focusedSession, m.cursorSession)
+	}
+	m.sessions = []tmux.Session{{ID: "s3", Name: "three"}}
+	m.View()
+	if m.viewMode != viewModeOverview || m.detailSession != "" || m.focusedSession != "" {
+		t.Fatalf("missing detail view=%v detail=%q focus=%q", m.viewMode, m.detailSession, m.focusedSession)
 	}
 }
 

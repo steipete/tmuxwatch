@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- Treat all attached clients as attached and keep detail views and pane input on the same session when the session list changes. Thanks @SebTardif.
+
+### Changed
+- Use Go 1.27.5 for source builds and Go 1.26.12 for macOS 12-compatible releases, retaining the Go 1.25.12 minimum.
+
 ## [0.10.3] - 2026-11-15
 
 **Highlights:** Fix pane input and navigation, keep old sessions stale on first preview, and update patched Go toolchains.
