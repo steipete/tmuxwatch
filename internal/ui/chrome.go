@@ -45,7 +45,11 @@ func renderTitleBar(m *Model, width int) string {
 	summary := fmt.Sprintf("%d sessions (%d active, %d stale)", totalSessions, activeCount, staleCount)
 	metaParts := []string{summary}
 	if !m.lastUpdated.IsZero() {
-		metaParts = append(metaParts, fmt.Sprintf("refreshed %s ago", coarseDuration(time.Since(m.lastUpdated))))
+		age := coarseDuration(time.Since(m.lastUpdated))
+		if age != "just now" {
+			age += " ago"
+		}
+		metaParts = append(metaParts, "refreshed "+age)
 	}
 	if m.focusedSession != "" {
 		metaParts = append(metaParts, "focus "+m.focusedSession)

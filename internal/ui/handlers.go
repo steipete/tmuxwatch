@@ -433,6 +433,7 @@ func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "enter":
 		m.searchQuery = strings.TrimSpace(m.searchInput.Value())
+		m.clearUnavailableFocus()
 		m.searching = false
 		m.searchInput.Blur()
 		m.updatePreviewDimensions(m.filteredSessionCount())
@@ -443,6 +444,7 @@ func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.searchInput, cmd = m.searchInput.Update(msg)
 	m.searchQuery = strings.TrimSpace(m.searchInput.Value())
+	m.clearUnavailableFocus()
 	m.updatePreviewDimensions(m.filteredSessionCount())
 	return m, cmd
 }

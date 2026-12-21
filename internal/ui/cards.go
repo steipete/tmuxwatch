@@ -20,7 +20,7 @@ func decorateControl(label string) string {
 
 // renderSessionPreviews lays out each visible session card with consistent
 // sizing and mouse hit-test metadata.
-func (m *Model) renderSessionPreviews(offset int) string {
+func (m *Model) renderSessionPreviews() string {
 	sessions := m.filteredSessions()
 	m.cardLayout = m.cardLayout[:0]
 	if len(sessions) == 0 {

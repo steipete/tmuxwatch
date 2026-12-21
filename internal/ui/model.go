@@ -74,16 +74,16 @@ type (
 	killSessionsMsg struct{ ids []string }
 	errMsg          struct{ err error }
 	tickMsg         struct{}
-	searchBlurMsg   struct{}
 )
 
 type sessionPreview struct {
-	viewport    *viewport.Model
-	paneID      string
-	lastContent string
-	sampled     bool
-	lastChanged time.Time
-	vars        map[string]string
+	viewport      *viewport.Model
+	paneID        string
+	lastContent   string
+	captureFailed bool
+	sampled       bool
+	lastChanged   time.Time
+	vars          map[string]string
 }
 
 type cardBounds struct {
@@ -152,9 +152,8 @@ type Model struct {
 	err         error
 	inflight    bool
 
-	cachedStatus string
-	lastCtrlC    time.Time
-	lastEsc      time.Time
+	lastCtrlC time.Time
+	lastEsc   time.Time
 }
 
 // sessionLabel strips leading sigils from tmux session identifiers for

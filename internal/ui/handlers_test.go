@@ -158,7 +158,7 @@ func TestHandleMouseHoverSetsState(t *testing.T) {
 		height:     50,
 	}
 
-	view := m.renderSessionPreviews(0)
+	view := m.renderSessionPreviews()
 	_ = zone.Scan(view)
 
 	card := m.cardLayout[0]
