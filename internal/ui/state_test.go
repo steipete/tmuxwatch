@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 )
 
 // TestTabTitles ensures detail tabs appear alongside the overview tab.
@@ -40,7 +39,6 @@ func TestRenderTabBarWrapsWhenNarrow(t *testing.T) {
 			{ID: "s3", Name: "gamma"},
 			{ID: "s4", Name: "delta"},
 		},
-		zonePrefix: "component",
 	}
 	rendered := m.renderTabBar(12)
 	if strings.Count(rendered, "\n") < 1 {
@@ -101,7 +99,6 @@ func TestEnterDetailSkipsAHiddenSession(t *testing.T) {
 }
 
 func TestShrinkingSessionListKeepsTheOpenDetailSession(t *testing.T) {
-	zone.NewGlobal()
 	m := NewModel(nil, 0, nil, false)
 	m.width, m.height = 120, 40
 	m.sessions = []tmux.Session{{ID: "s1", Name: "one"}, {ID: "s2", Name: "two"}, {ID: "s3", Name: "three"}}

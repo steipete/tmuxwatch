@@ -1,16 +1,14 @@
-// File state.go manages tab state, detail navigation, and collapse toggles.
 package ui
 
 import (
 	"fmt"
+	"slices"
 
 	"charm.land/lipgloss/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
 
-// tabTitles derives the current tab titles based on overview and detail state.
 var (
 	tabActiveStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("231")).
@@ -44,51 +42,39 @@ func (m *Model) tabTitles() []string {
 // renderTabBar produces the tab strip view based on the active selection.
 func (m *Model) renderTabBar(width int) string {
 	titles := m.tabTitles()
-	m.rebindDetailTab()
-	m.applyActiveTabSelection(len(titles))
-	if len(titles) == 0 {
-		return ""
+	// Session order may change between snapshots. Rebind by ID before rendering.
+	if m.viewMode == viewModeDetail {
+		m.activeTab = m.indexForSession(m.detailSession)
+		if m.activeTab == 0 {
+			m.focusedSession = ""
+			m.cursorSession = ""
+		}
 	}
-	type tabSegment struct {
-		rendered string
-		width    int
-		zoneID   string
+	m.applyActiveTabSelection()
+	targetWidth := max(1, width)
+	var rows, current []string
+	currentWidth := 0
+	flush := func() {
+		row := lipgloss.JoinHorizontal(lipgloss.Left, current...)
+		rows = append(rows, lipgloss.NewStyle().Width(max(targetWidth, lipgloss.Width(row))).Render(row))
+		current = current[:0]
+		currentWidth = 0
 	}
-	segments := make([]tabSegment, 0, len(titles))
 	for i, title := range titles {
 		style := tabInactiveStyle
 		if i == m.activeTab {
 			style = tabActiveStyle
 		}
-		zoneID := fmt.Sprintf("%s###tab:%d", m.zonePrefix, i)
+		zoneID := fmt.Sprintf("tab:%d", i)
 		rendered := style.Render(title)
-		segments = append(segments, tabSegment{
-			rendered: rendered,
-			width:    lipgloss.Width(rendered),
-			zoneID:   zoneID,
-		})
-	}
-	targetWidth := max(1, width)
-	rows := make([]string, 0, len(segments))
-	current := make([]string, 0, len(segments))
-	currentWidth := 0
-	for _, seg := range segments {
-		marked := zone.Mark(seg.zoneID, seg.rendered)
-		if currentWidth > 0 && currentWidth+seg.width > targetWidth {
-			row := lipgloss.JoinHorizontal(lipgloss.Left, current...)
-			rowWidth := max(targetWidth, lipgloss.Width(row))
-			rows = append(rows, lipgloss.NewStyle().Width(rowWidth).Render(row))
-			current = current[:0]
-			currentWidth = 0
+		segmentWidth := lipgloss.Width(rendered)
+		if currentWidth > 0 && currentWidth+segmentWidth > targetWidth {
+			flush()
 		}
-		current = append(current, marked)
-		currentWidth += seg.width
+		current = append(current, m.zones.Mark(zoneID, rendered))
+		currentWidth += segmentWidth
 	}
-	if len(current) > 0 {
-		row := lipgloss.JoinHorizontal(lipgloss.Left, current...)
-		rowWidth := max(targetWidth, lipgloss.Width(row))
-		rows = append(rows, lipgloss.NewStyle().Width(rowWidth).Render(row))
-	}
+	flush()
 	return lipgloss.JoinVertical(lipgloss.Left, rows...)
 }
 
@@ -99,29 +85,20 @@ func (m *Model) shiftActiveTab(delta int) {
 
 // setActiveTab activates the provided tab index and adjusts the view mode.
 func (m *Model) setActiveTab(idx int) {
+	m.tabTitles()
 	m.activeTab = idx
-	titles := m.tabTitles()
-	m.applyActiveTabSelection(len(titles))
+	m.applyActiveTabSelection()
 }
 
-// enterDetail switches the UI into detail mode for the given session.
 func (m *Model) enterDetail(sessionID string) {
 	if sessionID == "" {
 		return
 	}
-	if _, ok := m.sessionByID(sessionID); !ok {
-		return
+	m.tabTitles()
+	if idx := m.indexForSession(sessionID); idx != 0 {
+		m.activeTab = idx
+		m.applyActiveTabSelection()
 	}
-	titles := m.tabTitles()
-	idx := m.indexForSession(sessionID)
-	if idx == 0 {
-		return
-	}
-	m.detailSession = sessionID
-	m.focusedSession = sessionID
-	m.cursorSession = sessionID
-	m.activeTab = idx
-	m.applyActiveTabSelection(len(titles))
 }
 
 // leaveDetail returns to overview mode and optionally clears detail metadata.
@@ -140,74 +117,27 @@ func (m *Model) handleDetailToggle(sessionID string) {
 	}
 	if m.viewMode == viewModeDetail && m.detailSession == sessionID {
 		m.leaveDetail(true)
-		m.tabTitles()
-		m.applyActiveTabSelection(len(m.tabSessionIDs) + 1)
 		return
 	}
 	m.enterDetail(sessionID)
 }
 
 func (m *Model) indexForSession(id string) int {
-	for i, sessionID := range m.tabSessionIDs {
-		if sessionID == id {
-			return i + 1
-		}
-	}
-	return 0
+	// Overview occupies index zero. Index returns -1 for a missing session.
+	return slices.Index(m.tabSessionIDs, id) + 1
 }
 
-// rebindDetailTab keeps an open detail view on the same session after the
-// filtered list shrinks. A numeric tab index would otherwise land on a
-// different session.
-func (m *Model) rebindDetailTab() {
-	if m.viewMode != viewModeDetail {
-		return
-	}
-	m.tabTitles()
-	idx := m.indexForSession(m.detailSession)
-	if idx == 0 {
+func (m *Model) applyActiveTabSelection() {
+	m.activeTab = min(max(m.activeTab, 0), len(m.tabSessionIDs))
+	if m.activeTab == 0 {
 		m.leaveDetail(true)
-		m.focusedSession = ""
-		m.cursorSession = ""
 		return
 	}
-	m.activeTab = idx
-}
-
-func (m *Model) applyActiveTabSelection(length int) {
-	if length <= 0 {
-		m.activeTab = 0
-		m.viewMode = viewModeOverview
-		m.detailSession = ""
-		return
-	}
-	if m.activeTab < 0 {
-		m.activeTab = 0
-	}
-	if m.activeTab >= length {
-		m.activeTab = length - 1
-	}
-	if m.activeTab == 0 || len(m.tabSessionIDs) == 0 {
-		m.viewMode = viewModeOverview
-		m.detailSession = ""
-		return
-	}
-	index := m.activeTab - 1
-	if index >= len(m.tabSessionIDs) {
-		index = len(m.tabSessionIDs) - 1
-		m.activeTab = index + 1
-	}
-	if index < 0 {
-		m.activeTab = 0
-		m.viewMode = viewModeOverview
-		m.detailSession = ""
-		return
-	}
-	sessionID := m.tabSessionIDs[index]
-	m.detailSession = sessionID
+	id := m.tabSessionIDs[m.activeTab-1]
+	m.detailSession = id
 	m.viewMode = viewModeDetail
-	m.focusedSession = sessionID
-	m.cursorSession = sessionID
+	m.focusedSession = id
+	m.cursorSession = id
 }
 
 // sessionByID locates a session by identifier if it exists in the snapshot.
@@ -246,5 +176,5 @@ func (m *Model) toggleCollapsed(id string) {
 
 // clearCollapsed expands all sessions by clearing the collapsed set.
 func (m *Model) clearCollapsed() {
-	m.collapsed = make(map[string]struct{})
+	clear(m.collapsed)
 }

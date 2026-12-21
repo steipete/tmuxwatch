@@ -4,6 +4,9 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/steipete/tmuxwatch/internal/tmux"
 )
 
 func TestClampHeight(t *testing.T) {
@@ -63,5 +66,20 @@ func TestPlaceGridContent(t *testing.T) {
 
 	if got := placeGridContent("irrelevant", 10, 0); got != "" {
 		t.Fatalf("expected empty string for zero height, got %q", got)
+	}
+}
+
+func TestViewFitsLastCardAboveFooter(t *testing.T) {
+	m := NewModel(nil, time.Second, nil, false)
+	m.width, m.height = 110, 16
+	m.Update(snapshotMsg{snapshot: tmux.Snapshot{Timestamp: time.Now(), Sessions: []tmux.Session{{
+		ID: "s", Name: "demo", Windows: []tmux.Window{{Name: "win", Panes: []tmux.Pane{{ID: "%0"}}}},
+	}}}})
+	view := m.View().Content
+	if !strings.Contains(view, "╰") || !strings.Contains(view, "╯") {
+		t.Errorf("missing bottom border: %s", view)
+	}
+	if strings.Contains(view, "just now ago") {
+		t.Error("relative time has two suffixes")
 	}
 }

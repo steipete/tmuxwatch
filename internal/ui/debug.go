@@ -6,7 +6,6 @@ import (
 	"os"
 
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 )
 
 // logMouseEvent prints mouse hit testing diagnostics when trace mode is on.
@@ -16,7 +15,7 @@ func (m *Model) logMouseEvent(msg tea.MouseMsg, card cardBounds, ok bool) {
 	}
 	result := "miss"
 	if ok {
-		if info := zone.Get(card.zoneID); info != nil {
+		if info := m.zones.Get(card.zoneID); info != nil {
 			result = fmt.Sprintf("session=%s bounds=[x=%d..%d y=%d..%d]", card.sessionID, info.StartX, info.EndX, info.StartY, info.EndY)
 		} else {
 			result = fmt.Sprintf("session=%s bounds=<unknown>", card.sessionID)
@@ -33,8 +32,8 @@ func (m *Model) logCardLayout() {
 	}
 	fmt.Fprintln(os.Stderr, "[debug] card layout:")
 	for i, card := range m.cardLayout {
-		info := zone.Get(card.zoneID)
-		closeInfo := zone.Get(card.closeZoneID)
+		info := m.zones.Get(card.zoneID)
+		closeInfo := m.zones.Get(card.closeZoneID)
 		if info != nil {
 			fmt.Fprintf(os.Stderr, "  [%d] session=%s bounds=[x=%d..%d y=%d..%d]\n",
 				i, card.sessionID, info.StartX, info.EndX, info.StartY, info.EndY)

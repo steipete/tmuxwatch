@@ -5,7 +5,6 @@ package ui
 import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
@@ -33,100 +32,27 @@ func viewportFor(dim innerDimension) viewport.Model {
 	return vp
 }
 
-// updatePreviewDimensions recalculates viewport sizes based on terminal
-// geometry and how many sessions are visible.
+func (m *Model) gridHeight() int {
+	const separatorHeight = 1
+	return max(0, m.height-m.previewOffset-max(1, m.footerHeight)-separatorHeight-gridSpacing)
+}
+
 func (m *Model) updatePreviewDimensions(count int) {
 	if count <= 0 || m.width <= 0 || m.height <= 0 {
 		return
 	}
-	offset := m.previewOffset
-	if offset <= 0 || offset >= m.height {
-		offset = topPaddingLines
-	}
-	footerHeight := max(1, m.footerHeight)
-	availableHeight := m.height - offset - footerHeight - gridSpacing
-	if availableHeight < 1 {
-		availableHeight = 1
-	}
 	const (
-		frameHeight     = 3
-		minInnerWidth   = 20
-		columnOverhead  = cardPadding*2 + 2
-		minColumnStride = minInnerWidth + columnOverhead
+		frameHeight    = 3 // header and both borders
+		minInnerWidth  = 20
+		columnOverhead = cardPadding*2 + 2
 	)
-
-	maxCols := 1
-	if m.viewMode != viewModeDetail && count > 1 {
-		maxCols = min(count, max(1, m.width/minColumnStride))
+	m.cardCols = min(count, max(1, m.width/(minInnerWidth+columnOverhead)))
+	if m.viewMode == viewModeDetail {
+		m.cardCols = 1
 	}
-
-	selectedCols := 1
-	selectedHeight := 0
-	selectedWidth := max(1, m.width-columnOverhead)
-
-	for cols := maxCols; cols >= 1; cols-- {
-		columnWidth := m.width / cols
-		if columnWidth < minColumnStride && cols > 1 {
-			continue
-		}
-		innerWidth := columnWidth - columnOverhead
-		if innerWidth < 1 {
-			innerWidth = 1
-		}
-		rows := (count + cols - 1) / cols
-		if rows < 1 {
-			rows = 1
-		}
-		bodyBudget := availableHeight - rows*frameHeight
-		if bodyBudget < 0 {
-			bodyBudget = 0
-		}
-		cellBody := 0
-		if rows > 0 {
-			cellBody = bodyBudget / rows
-		}
-		candidateHeight := 0
-		switch {
-		case cellBody > 2:
-			candidateHeight = cellBody - 2
-		case cellBody > 0:
-			candidateHeight = 1
-		default:
-			candidateHeight = 0
-		}
-
-		predicted := rows * (frameHeight + candidateHeight)
-		if cols == maxCols {
-			selectedCols = cols
-			selectedWidth = innerWidth
-			selectedHeight = candidateHeight
-		}
-		if predicted <= availableHeight {
-			// distribute leftover height evenly if possible
-			slack := availableHeight - predicted
-			if slack > 0 && rows > 0 {
-				candidateHeight += slack / rows
-				if candidateHeight < 0 {
-					candidateHeight = 0
-				}
-			}
-			selectedCols = cols
-			selectedWidth = innerWidth
-			selectedHeight = candidateHeight
-			break
-		}
-	}
-
-	if selectedWidth < 1 {
-		selectedWidth = 1
-	}
-	if selectedHeight < 0 {
-		selectedHeight = 0
-	}
-
-	m.cardCols = selectedCols
-	m.cardInnerWidth = selectedWidth
-	m.cardInnerHeight = selectedHeight
+	rows := (count + m.cardCols - 1) / m.cardCols
+	m.cardInnerWidth = max(1, m.width/m.cardCols-columnOverhead)
+	m.cardInnerHeight = max(0, m.gridHeight()/rows-frameHeight)
 	for _, preview := range m.previews {
 		if preview.viewport != nil {
 			preview.viewport.SetWidth(m.cardInnerWidth)
@@ -138,7 +64,7 @@ func (m *Model) updatePreviewDimensions(count int) {
 // cardAt resolves the card located at the given mouse coordinates.
 func (m *Model) cardAt(msg tea.MouseMsg) (cardBounds, bool) {
 	for _, card := range m.cardLayout {
-		if info := zone.Get(card.zoneID); info != nil && info.InBounds(msg) {
+		if m.zones.Get(card.zoneID).InBounds(msg) {
 			return card, true
 		}
 	}

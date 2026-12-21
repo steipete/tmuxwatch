@@ -9,7 +9,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
@@ -31,36 +30,19 @@ func (m *Model) handleGlobalKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 		m.shiftActiveTab(1)
 		m.updatePreviewDimensions(m.filteredSessionCount())
 		return true, nil
-	case "left":
+	case "left", "right", "up", "down":
 		if m.focusedSession != "" {
 			return false, nil
 		}
-		if m.moveCursorLeft() {
-			return true, nil
-		}
-		return true, nil
-	case "right":
-		if m.focusedSession != "" {
-			return false, nil
-		}
-		if m.moveCursorRight() {
-			return true, nil
-		}
-		return true, nil
-	case "up":
-		if m.focusedSession != "" {
-			return false, nil
-		}
-		if m.moveCursorUp() {
-			return true, nil
-		}
-		return true, nil
-	case "down":
-		if m.focusedSession != "" {
-			return false, nil
-		}
-		if m.moveCursorDown() {
-			return true, nil
+		switch msg.String() {
+		case "left":
+			m.moveCursorLeft()
+		case "right":
+			m.moveCursorRight()
+		case "up":
+			m.moveCursorUp()
+		case "down":
+			m.moveCursorDown()
 		}
 		return true, nil
 	case "enter":
@@ -209,21 +191,13 @@ func (m *Model) handleFocusedKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 		m.lastCtrlC = now
 		return true, cmd
 	case "ctrl+m":
-		target := m.focusedSession
-		if target == "" {
-			target = m.cursorSession
-		}
-		if target != "" {
-			m.handleDetailToggle(target)
-			m.updatePreviewDimensions(m.filteredSessionCount())
-		}
+		m.handleDetailToggle(m.focusedSession)
+		m.updatePreviewDimensions(m.filteredSessionCount())
 		return true, nil
 	case "z":
-		if m.focusedSession != "" {
-			m.toggleCollapsed(m.focusedSession)
-			m.updatePreviewDimensions(m.filteredSessionCount())
-			return true, nil
-		}
+		m.toggleCollapsed(m.focusedSession)
+		m.updatePreviewDimensions(m.filteredSessionCount())
+		return true, nil
 	case "Z":
 		m.clearCollapsed()
 		m.updatePreviewDimensions(m.filteredSessionCount())
@@ -292,7 +266,7 @@ func (m *Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 	if _, motion := msg.(tea.MouseMotionMsg); motion {
 		m.hoveredSession = card.sessionID
-		m.hoveredControl = controlUnderPointer(card, msg)
+		m.hoveredControl = m.controlUnderPointer(card, msg)
 		return m, nil
 	}
 	preview := m.previews[card.sessionID]
@@ -310,21 +284,20 @@ func (m *Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	case tea.MouseLeft:
 		if _, click := msg.(tea.MouseClickMsg); click {
-			if info := zone.Get(card.maximizeZoneID); info != nil && info.InBounds(msg) {
+			switch m.controlUnderPointer(card, msg) {
+			case card.maximizeZoneID:
 				m.hoveredControl = ""
 				m.handleDetailToggle(card.sessionID)
 				m.updatePreviewDimensions(m.filteredSessionCount())
 				return m, nil
-			}
-			if card.collapseZoneID != "" {
-				if info := zone.Get(card.collapseZoneID); info != nil && info.InBounds(msg) {
-					m.hoveredControl = ""
-					m.toggleCollapsed(card.sessionID)
-					m.updatePreviewDimensions(m.filteredSessionCount())
-					return m, nil
-				}
-			}
-			if info := zone.Get(card.closeZoneID); info != nil && info.InBounds(msg) {
+			case "":
+				// Click on the card body, outside its controls.
+			case card.collapseZoneID:
+				m.hoveredControl = ""
+				m.toggleCollapsed(card.sessionID)
+				m.updatePreviewDimensions(m.filteredSessionCount())
+				return m, nil
+			case card.closeZoneID:
 				m.hidden[card.sessionID] = struct{}{}
 				if m.focusedSession == card.sessionID {
 					m.focusedSession = ""
@@ -367,14 +340,7 @@ func (m *Model) handleTabMouse(msg tea.MouseMsg) (bool, tea.Cmd) {
 	case tea.MouseWheelMsg, tea.MouseMotionMsg:
 		return false, nil
 	}
-	manager := zone.DefaultManager
-	if manager == nil {
-		return false, nil
-	}
-	ids := manager.IDsInBounds(msg)
-	if len(ids) == 0 {
-		return false, nil
-	}
+	ids := m.zones.IDsInBounds(msg)
 	tabIndex, ok := tabIndexFromZoneIDs(ids)
 	if !ok {
 		return false, nil
@@ -388,33 +354,20 @@ func (m *Model) handleTabMouse(msg tea.MouseMsg) (bool, tea.Cmd) {
 	return false, nil
 }
 
-// tabIndexFromZoneIDs inspects zone identifiers and extracts the tab index
-// encoded by BubbleApp's `tabtitles` component.
 func tabIndexFromZoneIDs(ids []string) (int, bool) {
-	for _, rawID := range ids {
-		child := rawID
-		if idx := strings.LastIndex(rawID, "###"); idx >= 0 {
-			child = rawID[idx+3:]
+	for _, id := range ids {
+		if text, ok := strings.CutPrefix(id, "tab:"); ok {
+			if idx, err := strconv.Atoi(text); err == nil {
+				return idx, true
+			}
 		}
-		if !strings.HasPrefix(child, "tab:") {
-			continue
-		}
-		parts := strings.SplitN(child, ":", 2)
-		if len(parts) != 2 {
-			continue
-		}
-		tabIndex, err := strconv.Atoi(parts[1])
-		if err != nil {
-			continue
-		}
-		return tabIndex, true
 	}
 	return 0, false
 }
 
-func controlUnderPointer(card cardBounds, msg tea.MouseMsg) string {
+func (m *Model) controlUnderPointer(card cardBounds, msg tea.MouseMsg) string {
 	for _, id := range []string{card.maximizeZoneID, card.collapseZoneID, card.closeZoneID} {
-		if info := zone.Get(id); info != nil && info.InBounds(msg) {
+		if m.zones.Get(id).InBounds(msg) {
 			return id
 		}
 	}
@@ -433,6 +386,7 @@ func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "enter":
 		m.searchQuery = strings.TrimSpace(m.searchInput.Value())
+		m.clearUnavailableFocus()
 		m.searching = false
 		m.searchInput.Blur()
 		m.updatePreviewDimensions(m.filteredSessionCount())
@@ -443,6 +397,7 @@ func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.searchInput, cmd = m.searchInput.Update(msg)
 	m.searchQuery = strings.TrimSpace(m.searchInput.Value())
+	m.clearUnavailableFocus()
 	m.updatePreviewDimensions(m.filteredSessionCount())
 	return m, cmd
 }

@@ -1,5 +1,3 @@
-// File model.go defines the core Bubble Tea model structure and shared
-// constants that govern tmuxwatch behaviour.
 package ui
 
 import (
@@ -10,7 +8,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
+	"github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
@@ -74,16 +72,16 @@ type (
 	killSessionsMsg struct{ ids []string }
 	errMsg          struct{ err error }
 	tickMsg         struct{}
-	searchBlurMsg   struct{}
 )
 
 type sessionPreview struct {
-	viewport    *viewport.Model
-	paneID      string
-	lastContent string
-	sampled     bool
-	lastChanged time.Time
-	vars        map[string]string
+	viewport      *viewport.Model
+	paneID        string
+	lastContent   string
+	captureFailed bool
+	sampled       bool
+	lastChanged   time.Time
+	vars          map[string]string
 }
 
 type cardBounds struct {
@@ -104,7 +102,7 @@ type commandItem struct {
 type Model struct {
 	client       *tmux.Client
 	pollInterval time.Duration
-	zonePrefix   string
+	zones        zone.Manager
 
 	width  int
 	height int
@@ -152,9 +150,8 @@ type Model struct {
 	err         error
 	inflight    bool
 
-	cachedStatus string
-	lastCtrlC    time.Time
-	lastEsc      time.Time
+	lastCtrlC time.Time
+	lastEsc   time.Time
 }
 
 // sessionLabel strips leading sigils from tmux session identifiers for
@@ -178,7 +175,6 @@ func NewModel(client *tmux.Client, poll time.Duration, debugMsgs []tea.Msg, trac
 	return &Model{
 		client:          client,
 		pollInterval:    poll,
-		zonePrefix:      zone.NewPrefix(),
 		previews:        make(map[string]*sessionPreview),
 		hidden:          make(map[string]struct{}),
 		stale:           make(map[string]struct{}),

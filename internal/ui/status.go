@@ -9,16 +9,6 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// renderStatus returns the cached status footer, recomputing when necessary.
-func (m *Model) renderStatus() string {
-	content := m.buildStatusLine(m.width)
-	if content == m.cachedStatus {
-		return m.cachedStatus
-	}
-	m.cachedStatus = content
-	return content
-}
-
 // buildStatusLine assembles the footer lines detailing input helpers, stale
 // sessions, pane variables, toasts, and errors.
 func (m *Model) buildStatusLine(width int) string {
@@ -96,10 +86,5 @@ func formatStaleLine(names []string, width int) string {
 		body += fmt.Sprintf(" (+%d more)", remaining)
 	}
 
-	line := prefix + body + suffix
-	// Final guard in case nothing fit.
-	if body == "" {
-		line = prefix + suffix
-	}
-	return line
+	return prefix + body + suffix
 }

@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"slices"
 	"time"
 )
 
@@ -67,9 +66,15 @@ func (c *Client) Snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 
-	windowMap := make(map[string]*Window, len(windows))
+	// A window can be linked at multiple indexes even within one session.
+	type windowKey struct {
+		session, window string
+		index           int
+	}
+	windowMap := make(map[windowKey]*Window, len(windows))
 	for i := range windows {
-		windowMap[windows[i].ID] = &windows[i]
+		w := &windows[i]
+		windowMap[windowKey{w.Session, w.ID, w.Index}] = w
 	}
 
 	sessionMap := make(map[string]*Session, len(sessions))
@@ -78,7 +83,7 @@ func (c *Client) Snapshot(ctx context.Context) (Snapshot, error) {
 	}
 
 	for _, pane := range panes {
-		if win, ok := windowMap[pane.Window]; ok {
+		if win := windowMap[windowKey{pane.Session, pane.Window, pane.windowIndex}]; win != nil {
 			win.Panes = append(win.Panes, pane)
 			if pane.LastActivity.After(win.LastPane) {
 				win.LastPane = pane.LastActivity
@@ -93,7 +98,7 @@ func (c *Client) Snapshot(ctx context.Context) (Snapshot, error) {
 	}
 
 	return Snapshot{
-		Sessions:  slices.Clone(sessions),
+		Sessions:  sessions,
 		Timestamp: time.Now(),
 	}, nil
 }

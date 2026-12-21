@@ -36,6 +36,7 @@ type Pane struct {
 	Title         string
 	Active        bool
 	Window        string
+	windowIndex   int // Snapshot join key, omitted from --dump.
 	Session       string
 	CurrentCmd    string
 	TTY           string

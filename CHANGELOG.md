@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
+- Keep linked window panes in the correct session in the dashboard and `--dump`, and stop forwarding keys to sessions excluded by search.
+- Keep unchanged previews stale after capture errors, reserve room for the bottom card border and correct the refresh timestamp.
 - Treat all attached clients as attached and keep detail views and pane input on the same session when the session list changes. Thanks @SebTardif.
 
 ### Changed

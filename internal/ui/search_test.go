@@ -7,11 +7,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
-	"github.com/steipete/tmuxwatch/internal/zone"
 )
 
 func TestSearchAcceptsTypingAndReopens(t *testing.T) {
-	zone.NewGlobal()
 	for _, entry := range []string{"slash", "ctrl+f", "palette"} {
 		t.Run(entry, func(t *testing.T) {
 			m := NewModel(nil, time.Second, nil, false)
@@ -60,5 +58,22 @@ func TestSearchAcceptsTypingAndReopens(t *testing.T) {
 				t.Fatal("escape should close and blur search")
 			}
 		})
+	}
+}
+
+func TestSearchDoesNotForwardToFilteredPane(t *testing.T) {
+	m := NewModel(nil, time.Second, nil, false)
+	m.sessions = []tmux.Session{{ID: "$0", Name: "first"}, {ID: "$1", Name: "second"}}
+	vp := viewportFor(innerDimension{width: 40, height: 8})
+	m.previews["$0"] = &sessionPreview{paneID: "%1", viewport: &vp}
+	m.focusedSession = "$0"
+	m.Update(tea.KeyPressMsg{Code: '/', Text: "/"})
+	for _, r := range "second" {
+		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
+	if cmd != nil || m.focusedSession != "" {
+		t.Fatalf("filtered session still receives input: %q", m.focusedSession)
 	}
 }

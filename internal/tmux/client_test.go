@@ -96,3 +96,37 @@ func TestListPanesNoServer(t *testing.T) {
 		t.Fatalf("expected no panes, got %d", len(panes))
 	}
 }
+
+func TestSnapshotSharedWindow(t *testing.T) {
+	t.Parallel()
+	c := &Client{run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		switch args[0] {
+		case "list-sessions":
+			return []byte("$0\tone\t0\t1\t1\n$1\ttwo\t0\t1\t1\n"), nil
+		case "list-windows":
+			return []byte("$0\t@1\t0\tshared\t1\n$0\t@1\t7\tshared\t0\n$1\t@1\t1\tshared\t1\n"), nil
+		case "list-panes":
+			return []byte("$0\t@1\t%3\t1\tsh\tshared\t42\t1\t80\t24\ttty\t0\t\t0\n$0\t@1\t%3\t1\tsh\tshared\t42\t1\t80\t24\ttty\t0\t\t7\n$1\t@1\t%3\t1\tsh\tshared\t42\t1\t80\t24\ttty\t0\t\t1\n"), nil
+		default:
+			t.Fatalf("unexpected request: %v", args)
+			return nil, nil
+		}
+	}}
+	snap, err := c.Snapshot(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Sessions) != 2 {
+		t.Fatalf("sessions: %v", snap.Sessions)
+	}
+	for i, s := range snap.Sessions {
+		if len(s.Windows) != []int{2, 1}[i] {
+			t.Fatalf("%s windows: %v", s.ID, s.Windows)
+		}
+		for _, w := range s.Windows {
+			if len(w.Panes) != 1 || w.Panes[0].Session != s.ID || w.Panes[0].ID != "%3" || w.LastPane.Unix() != 42 {
+				t.Errorf("%s: wrong linked window: %+v", s.ID, w)
+			}
+		}
+	}
+}

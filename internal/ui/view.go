@@ -6,7 +6,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 )
 
 const (
@@ -32,8 +31,6 @@ func (m *Model) View() tea.View {
 		headerParts = append(headerParts, renderSearchSummary(m.searchQuery))
 	}
 
-	m.rebindDetailTab()
-	m.setActiveTab(m.activeTab)
 	if tabBar := m.renderTabBar(targetWidth); tabBar != "" {
 		headerParts = append(headerParts, tabBar)
 	}
@@ -43,7 +40,7 @@ func (m *Model) View() tea.View {
 	headerHeight := max(1, countLines(header))
 	m.previewOffset = headerHeight
 
-	status := m.renderStatus()
+	status := m.buildStatusLine(m.width)
 	m.footerHeight = max(1, countLines(status))
 	m.updatePreviewDimensions(m.filteredSessionCount())
 
@@ -53,8 +50,8 @@ func (m *Model) View() tea.View {
 		separatorHeight = 1
 		separator = lipgloss.NewStyle().Width(targetWidth).Render("")
 	}
-	availableHeight := max(0, targetHeight-headerHeight-m.footerHeight-separatorHeight-gridSpacing)
-	gridContent := m.renderSessionPreviews(headerHeight)
+	availableHeight := m.gridHeight()
+	gridContent := m.renderSessionPreviews()
 	if gridContent == "" {
 		gridContent = emptyStateView(targetWidth, availableHeight)
 	} else {
@@ -102,7 +99,7 @@ func (m *Model) View() tea.View {
 		view = overlayView(view, palette, width, height, offsetX, offsetY)
 	}
 
-	content := tea.NewView(zone.Scan(view))
+	content := tea.NewView(m.zones.Scan(view))
 	content.AltScreen = true
 	content.MouseMode = tea.MouseModeAllMotion
 	return content

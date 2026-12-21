@@ -7,11 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
@@ -66,9 +64,9 @@ func TestTabIndexFromZoneIDs(t *testing.T) {
 		expectOK bool
 	}{
 		{name: "no match", ids: []string{"foo"}},
-		{name: "root id", ids: []string{"component###tab:0"}, wantIdx: 0, expectOK: true},
-		{name: "multiple ids", ids: []string{"component###tab:1", "other"}, wantIdx: 1, expectOK: true},
-		{name: "parse failure", ids: []string{"component###tab:notint"}},
+		{name: "root id", ids: []string{"tab:0"}, wantIdx: 0, expectOK: true},
+		{name: "multiple ids", ids: []string{"tab:1", "other"}, wantIdx: 1, expectOK: true},
+		{name: "parse failure", ids: []string{"tab:notint"}},
 	}
 
 	for _, tt := range tests {
@@ -91,36 +89,22 @@ func TestTabIndexFromZoneIDs(t *testing.T) {
 
 // TestHandleTabMouseClick confirms tab clicks update the active tab state.
 func TestHandleTabMouseClick(t *testing.T) {
-	zone.NewGlobal()
+	t.Parallel()
 	m := &Model{
-		sessions:   []tmux.Session{{ID: "sess", Name: "sess"}},
-		hidden:     make(map[string]struct{}),
-		stale:      make(map[string]struct{}),
-		collapsed:  make(map[string]struct{}),
-		zonePrefix: zone.NewPrefix(),
-		width:      80,
+		sessions:  []tmux.Session{{ID: "sess", Name: "sess"}},
+		hidden:    make(map[string]struct{}),
+		stale:     make(map[string]struct{}),
+		collapsed: make(map[string]struct{}),
+		width:     80,
 	}
 	bar := m.renderTabBar(80)
-	_ = zone.Scan(bar)
-	tabID := m.zonePrefix + "###tab:1"
-	var info *zone.ZoneInfo
-	deadline := time.Now().Add(50 * time.Millisecond)
-	for info == nil && time.Now().Before(deadline) {
-		info = zone.Get(tabID)
-		time.Sleep(time.Millisecond)
-	}
+	m.zones.Scan(bar)
+	info := m.zones.Get("tab:1")
 	if info == nil {
 		t.Fatal("expected session tab zone to be registered")
 	}
 
 	msg := tea.MouseClickMsg{X: info.StartX, Y: info.StartY, Button: tea.MouseLeft}
-	ids := zone.DefaultManager.IDsInBounds(msg)
-	if len(ids) == 0 {
-		ids = zone.DefaultManager.IDsInBounds(tea.MouseMotionMsg{X: info.StartX, Y: info.StartY})
-	}
-	if len(ids) == 0 {
-		t.Fatalf("expected zone ids at (%d,%d)", info.StartX, info.StartY)
-	}
 	handled, cmd := m.handleTabMouse(msg)
 	if !handled {
 		t.Fatal("expected tab click to be handled")
@@ -135,7 +119,7 @@ func TestHandleTabMouseClick(t *testing.T) {
 
 // TestHandleMouseHoverSetsState ensures motion tracking highlights the card.
 func TestHandleMouseHoverSetsState(t *testing.T) {
-	zone.DefaultManager = zone.New()
+	t.Parallel()
 	m := &Model{
 		previews: map[string]*sessionPreview{
 			"s1": {viewport: func() *viewport.Model {
@@ -150,24 +134,16 @@ func TestHandleMouseHoverSetsState(t *testing.T) {
 				Panes:  []tmux.Pane{{ID: "%1", Active: true}},
 			}},
 		}},
-		hidden:     make(map[string]struct{}),
-		stale:      make(map[string]struct{}),
-		collapsed:  make(map[string]struct{}),
-		zonePrefix: zone.NewPrefix(),
-		width:      120,
-		height:     50,
+		hidden:    make(map[string]struct{}),
+		stale:     make(map[string]struct{}),
+		collapsed: make(map[string]struct{}),
+		width:     120,
+		height:    50,
 	}
 
-	view := m.renderSessionPreviews(0)
-	_ = zone.Scan(view)
-
-	card := m.cardLayout[0]
-	var info *zone.ZoneInfo
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for info == nil && time.Now().Before(deadline) {
-		info = zone.Get(card.zoneID)
-		time.Sleep(2 * time.Millisecond)
-	}
+	view := m.renderSessionPreviews()
+	m.zones.Scan(view)
+	info := m.zones.Get(m.cardLayout[0].zoneID)
 	if info == nil {
 		t.Fatal("expected zone info to be registered")
 	}
@@ -280,8 +256,6 @@ func readRecording(t *testing.T, logPath string) string {
 	return string(data)
 }
 
-// TestControlUnderPointer identifies active control zones for hover styling.
-
 func TestEscLeavesDetailFromALaterTab(t *testing.T) {
 	m := &Model{
 		sessions: []tmux.Session{
@@ -302,5 +276,25 @@ func TestEscLeavesDetailFromALaterTab(t *testing.T) {
 		if m.viewMode != viewModeOverview || m.activeTab != 0 {
 			t.Fatalf("tab %d after esc view=%v active=%d", tab, m.viewMode, m.activeTab)
 		}
+	}
+}
+
+func TestDetailBodyClickDoesNotCollapse(t *testing.T) {
+	t.Parallel()
+	m := focusedEnterModel(nil, "$1", "%1")
+	m.width, m.height = 100, 25
+	m.enterDetail("$1")
+	m.View()
+	card := m.cardLayout[0]
+	if card.collapseZoneID != "" {
+		t.Fatal("detail card exposes a collapse button")
+	}
+	bounds := m.zones.Get(card.zoneID)
+	if bounds == nil {
+		t.Fatal("missing detail card bounds")
+	}
+	m.handleMouse(tea.MouseClickMsg{X: bounds.StartX + 2, Y: bounds.StartY + 2, Button: tea.MouseLeft})
+	if m.isCollapsed("$1") || m.focusedSession != "$1" {
+		t.Fatal("click on detail body did not keep focus")
 	}
 }

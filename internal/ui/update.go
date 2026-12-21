@@ -37,13 +37,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.MouseMsg:
 		return m.handleMouse(msg)
-	case searchBlurMsg:
-		m.searching = false
 	case snapshotMsg:
 		m.inflight = false
 		m.err = nil
 		m.lastUpdated = msg.snapshot.Timestamp
 		m.sessions = msg.snapshot.Sessions
+		m.clearUnavailableFocus()
 		if m.detailSession != "" && !m.sessionExists(m.detailSession) {
 			m.leaveDetail(true)
 		}
@@ -68,19 +67,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.err != nil {
 				content = "Pane capture error: " + msg.err.Error()
 			}
-			if content != preview.lastContent {
+			changed := content != preview.lastContent
+			if changed || preview.captureFailed || msg.err != nil {
 				wasAtBottom := preview.viewport.AtBottom()
 				preview.viewport.SetContent(content)
-				preview.lastContent = content
-				if preview.sampled && msg.err == nil {
-					preview.lastChanged = time.Now()
-				}
 				if wasAtBottom {
 					preview.viewport.GotoBottom()
 				}
-				m.updateStaleSessions()
 			}
+			// Compare against the last successful sample, never an error banner.
+			preview.captureFailed = msg.err != nil
 			if msg.err == nil {
+				if changed && preview.sampled {
+					preview.lastChanged = time.Now()
+					m.updateStaleSessions()
+				}
+				preview.lastContent = content
 				preview.sampled = true
 			}
 		}
@@ -160,23 +162,12 @@ func (m *Model) ensurePreviewsAndCapture() tea.Cmd {
 			preview.viewport.SetContent("")
 			preview.paneID = pane.ID
 			preview.lastContent = ""
+			preview.captureFailed = false
 			preview.sampled = false
 			preview.vars = nil
 		}
-		shouldCapture := true
-		if collapsed && !isFocused && !inDetail {
-			shouldCapture = false
-		}
-
-		prioritized := isFocused || inDetail
-		if shouldCapture {
-			if !prioritized && captureBudget <= 0 {
-				shouldCapture = false
-			} else {
-				captureBudget--
-			}
-		}
-		if shouldCapture {
+		if isFocused || inDetail || (!collapsed && captureBudget > 0) {
+			captureBudget--
 			lines := captureLinesFor(preview.viewport.Height())
 			cmds = append(cmds, fetchPaneContentCmd(m.client, session.ID, pane.ID, lines))
 		}
@@ -225,10 +216,7 @@ func (m *Model) captureOrder() []tmux.Session {
 	}
 	add(m.cursorSession)
 
-	start := 0
-	if len(m.sessions) > 0 {
-		start = m.captureOffset % len(m.sessions)
-	}
+	start := m.captureOffset % len(m.sessions)
 	for i := 0; i < len(m.sessions); i++ {
 		session := m.sessions[(start+i)%len(m.sessions)]
 		if _, ok := seen[session.ID]; ok {
@@ -237,9 +225,7 @@ func (m *Model) captureOrder() []tmux.Session {
 		ordered = append(ordered, session)
 	}
 
-	if len(m.sessions) > 0 {
-		m.captureOffset = (start + 1) % len(m.sessions)
-	}
+	m.captureOffset = (start + 1) % len(m.sessions)
 
 	return ordered
 }
@@ -254,6 +240,17 @@ func (m *Model) filteredSessions() []tmux.Session {
 		m.leaveDetail(true)
 	}
 	return m.filteredSessionsFull()
+}
+
+func (m *Model) clearUnavailableFocus() {
+	if m.focusedSession == "" {
+		return
+	}
+	session, ok := m.sessionByID(m.focusedSession)
+	if !ok || m.isHidden(session.ID) || (m.searchQuery != "" && !sessionMatches(session, strings.ToLower(m.searchQuery))) {
+		m.focusedSession = ""
+		m.resetCtrlC()
+	}
 }
 
 func (m *Model) filteredSessionsFull() []tmux.Session {
@@ -277,15 +274,5 @@ func (m *Model) filteredSessionCount() int {
 
 // captureLinesFor determines how many lines to capture for a viewport height.
 func captureLinesFor(height int) int {
-	lines := minCaptureLines
-	if height > 0 {
-		lines = height + captureSlackLines
-	}
-	if lines < minCaptureLines {
-		lines = minCaptureLines
-	}
-	if lines > maxCaptureLines {
-		lines = maxCaptureLines
-	}
-	return lines
+	return min(maxCaptureLines, max(minCaptureLines, height+captureSlackLines))
 }

@@ -2,6 +2,8 @@
 package ui
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -119,5 +121,33 @@ func TestUpdateStaleSessionsClearsAfterActivity(t *testing.T) {
 	m.updateStaleSessions()
 	if m.isStale("s1") {
 		t.Fatal("expected session to become active after new content")
+	}
+}
+
+func TestPreviewRecoveryDoesNotInventActivity(t *testing.T) {
+	t.Parallel()
+	old := time.Now().Add(-2 * staleThreshold)
+	vp := viewportFor(innerDimension{width: 40, height: 8})
+	preview := &sessionPreview{paneID: "%1", viewport: &vp}
+	m := &Model{
+		sessions: []tmux.Session{{ID: "s", LastActivity: old}},
+		previews: map[string]*sessionPreview{"s": preview},
+		stale:    make(map[string]struct{}),
+	}
+	m.updateStaleSessions()
+	sample := paneContentMsg{sessionID: "s", paneID: "%1", text: "idle"}
+	m.Update(sample)
+	m.Update(paneContentMsg{sessionID: "s", paneID: "%1", err: context.DeadlineExceeded})
+	m.Update(sample)
+	if !m.isStale("s") || !preview.lastChanged.IsZero() {
+		t.Fatal("recovering unchanged output refreshed stale session")
+	}
+	if !strings.Contains(vp.View(), "idle") {
+		t.Fatalf("failed to restore preview: %s", vp.View())
+	}
+	sample.text = "changed"
+	m.Update(sample)
+	if m.isStale("s") {
+		t.Fatal("genuine output change was ignored")
 	}
 }

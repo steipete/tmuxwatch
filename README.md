@@ -119,4 +119,6 @@ Released under the [MIT License](./LICENSE).
 
 Initial pane previews establish a baseline without marking old sessions active. Only later successful output changes refresh preview activity. Detail shortcuts ignore sessions excluded by hiding or search.
 
+A linked window appears once per session and window index with its own pane records in the dashboard and `--dump`. Filtering out a focused session stops pane input. Recovery from a capture error only counts as activity if the pane output changed.
+
 Sessions with multiple attached clients are excluded from stale cleanup. An open detail view follows its session when the list changes, and returns to the overview if that session disappears.
