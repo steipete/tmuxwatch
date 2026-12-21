@@ -99,9 +99,9 @@ func TestUpdatePreviewDimensionsKeepsReserve(t *testing.T) {
 	m.updatePreviewDimensions(1)
 
 	preview := m.previews["s"].viewport
-	available := m.height - m.previewOffset - max(1, m.footerHeight) - gridSpacing
+	available := m.height - m.previewOffset - m.footerHeight - gridSpacing - 1
 	// Each card adds a 3-line chrome (border + header).
-	if preview.Height()+3 > available {
-		t.Fatalf("card footprint %d exceeds available grid height %d", preview.Height()+3, available)
+	if preview.Height()+3 != available {
+		t.Fatalf("card footprint %d does not match available grid height %d", preview.Height()+3, available)
 	}
 }
