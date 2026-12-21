@@ -2,14 +2,18 @@
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-21
+
+**Highlights:** Keep keystrokes in the intended session when the list changes, show linked panes in every session, and update the Go toolchain for the GO-2026-7038 security fix.
+
 ### Fixed
+- Treat all attached clients as attached and keep detail views and pane input on the same session when the session list changes. Thanks @SebTardif.
 - Keep linked window panes in the correct session in the dashboard and `--dump`, and stop forwarding keys to sessions excluded by search.
 - Keep unchanged previews stale after capture errors, reserve room for the bottom card border and correct the refresh timestamp.
-- Treat all attached clients as attached and keep detail views and pane input on the same session when the session list changes. Thanks @SebTardif.
 
 ### Changed
-- Update terminal rendering dependencies, Nix inputs and CI tools while keeping the Go 1.25.12 minimum.
 - Use Go 1.27.5 for source builds and Go 1.26.12 for macOS 12-compatible releases, retaining the Go 1.25.12 minimum.
+- Update terminal rendering dependencies, Nix inputs and CI tools while keeping the Go 1.25.12 minimum.
 
 ## [0.10.3] - 2026-11-15
 

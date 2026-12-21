@@ -6,7 +6,7 @@ Monitor local tmux sessions from the terminal. Each card previews a session's ac
 
 ```sh
 brew install steipete/tap/tmuxwatch
-tmuxwatch --version  # should print tmuxwatch 0.10.3
+tmuxwatch --version  # should print tmuxwatch 0.10.4
 ```
 
 You can also use `go install github.com/steipete/tmuxwatch/cmd/tmuxwatch@latest` or `nix run github:steipete/tmuxwatch`. The [signed, notarized macOS downloads](https://github.com/steipete/tmuxwatch/releases/latest) require macOS 12 or newer. See the [release guide](RELEASE.md) for verification and the no-publish rehearsal.

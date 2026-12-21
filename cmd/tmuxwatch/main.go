@@ -16,7 +16,7 @@ import (
 	"github.com/steipete/tmuxwatch/internal/ui"
 )
 
-var version = "0.10.3"
+var version = "0.10.4"
 
 func main() {
 	var (
