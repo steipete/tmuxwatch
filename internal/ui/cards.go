@@ -7,15 +7,15 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
 
-func decorateControl(label string) string {
-	return lipgloss.NewStyle().
-		Foreground(lipgloss.Color(headerColorFocus)).
-		Render(label)
+func (m *Model) control(id, label string) string {
+	if m.hoveredControl == id {
+		label = lipgloss.NewStyle().Foreground(lipgloss.Color(headerColorFocus)).Render(label)
+	}
+	return m.zones.Mark(id, label)
 }
 
 // renderSessionPreviews lays out each visible session card with consistent
@@ -75,41 +75,25 @@ func (m *Model) renderSessionPreviews() string {
 		cursor := session.ID == m.cursorSession
 		hovered := session.ID == m.hoveredSession
 
-		cardID := fmt.Sprintf("%scard:%s", m.zonePrefix, session.ID)
-		closeID := fmt.Sprintf("%sclose:%s", m.zonePrefix, session.ID)
-		maxID := fmt.Sprintf("%smax:%s", m.zonePrefix, session.ID)
-		collapseID := fmt.Sprintf("%scollapse:%s", m.zonePrefix, session.ID)
-		showCollapse := m.viewMode != viewModeDetail || m.detailSession != session.ID
-
+		cardID := "card:" + session.ID
+		closeID := "close:" + session.ID
+		maxID := "max:" + session.ID
+		collapseID := ""
+		inDetail := m.viewMode == viewModeDetail && m.detailSession == session.ID
 		maxLabel := maximizeLabel
-		if m.viewMode == viewModeDetail && m.detailSession == session.ID {
+		if inDetail {
 			maxLabel = restoreLabel
 		}
-		collapseDisplay := collapseLabel
-		if m.isCollapsed(session.ID) {
-			collapseDisplay = expandLabel
+		controls := m.control(maxID, maxLabel)
+		if !inDetail {
+			collapseID = "collapse:" + session.ID
+			label := collapseLabel
+			if m.isCollapsed(session.ID) {
+				label = expandLabel
+			}
+			controls += " " + m.control(collapseID, label)
 		}
-
-		maxContent := maxLabel
-		collapseContent := collapseDisplay
-		closeContent := closeLabel
-		if m.hoveredControl == maxID {
-			maxContent = decorateControl(maxLabel)
-		}
-		if showCollapse && m.hoveredControl == collapseID {
-			collapseContent = decorateControl(collapseDisplay)
-		}
-		if m.hoveredControl == closeID {
-			closeContent = decorateControl(closeLabel)
-		}
-		controlSegments := []string{zone.Mark(maxID, maxContent)}
-		if showCollapse {
-			controlSegments = append(controlSegments, zone.Mark(collapseID, collapseContent))
-		} else {
-			collapseID = ""
-		}
-		controlSegments = append(controlSegments, zone.Mark(closeID, closeContent))
-		controls := strings.Join(controlSegments, " ")
+		controls += " " + m.control(closeID, closeLabel)
 
 		header := lipgloss.NewStyle().Render(formatHeader(innerWidth, session, window, pane, focused, pulsing, stale, cursor, controls, m.hostname))
 		body := preview.viewport.View()
@@ -136,7 +120,7 @@ func (m *Model) renderSessionPreviews() string {
 		}
 
 		cardContent := borderStyle.Render(lipgloss.JoinVertical(lipgloss.Left, header, body))
-		cardContent = zone.Mark(cardID, cardContent)
+		cardContent = m.zones.Mark(cardID, cardContent)
 
 		rowIdx := idx / cols
 		for len(grid) <= rowIdx {

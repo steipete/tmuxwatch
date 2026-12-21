@@ -5,7 +5,6 @@ package ui
 import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
@@ -65,7 +64,7 @@ func (m *Model) updatePreviewDimensions(count int) {
 // cardAt resolves the card located at the given mouse coordinates.
 func (m *Model) cardAt(msg tea.MouseMsg) (cardBounds, bool) {
 	for _, card := range m.cardLayout {
-		if info := zone.Get(card.zoneID); info != nil && info.InBounds(msg) {
+		if m.zones.Get(card.zoneID).InBounds(msg) {
 			return card, true
 		}
 	}

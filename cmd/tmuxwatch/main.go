@@ -1,4 +1,3 @@
-// File main.go wires command-line flags and the Bubble Tea program together.
 package main
 
 import (
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 	"github.com/steipete/tmuxwatch/internal/ui"
@@ -20,10 +18,7 @@ import (
 
 var version = "0.10.3"
 
-// main configures the tmux client, handles flag modes, and launches Bubble Tea.
 func main() {
-	zone.NewGlobal()
-
 	var (
 		interval   = flag.Duration("interval", time.Second, "tmux poll interval")
 		tmuxBin    = flag.String("tmux", "", "path to tmux binary (defaults to PATH lookup)")
@@ -57,13 +52,10 @@ func main() {
 			os.Exit(1)
 		}
 		debugMsgs = append(debugMsgs, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
-		if !*traceMouse {
-			*traceMouse = true
-		}
+		*traceMouse = true
 	}
 
 	client, err := tmux.NewClient(*tmuxBin)
-	// If tmux isn't running, inform the user early.
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to set up tmux client: %v\n", err)
 		os.Exit(1)

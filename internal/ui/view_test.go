@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
-	"github.com/steipete/tmuxwatch/internal/zone"
 )
 
 func TestClampHeight(t *testing.T) {
@@ -71,7 +70,6 @@ func TestPlaceGridContent(t *testing.T) {
 }
 
 func TestViewFitsLastCardAboveFooter(t *testing.T) {
-	zone.NewGlobal()
 	m := NewModel(nil, time.Second, nil, false)
 	m.width, m.height = 110, 16
 	m.Update(snapshotMsg{snapshot: tmux.Snapshot{Timestamp: time.Now(), Sessions: []tmux.Session{{

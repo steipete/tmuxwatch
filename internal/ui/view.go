@@ -6,7 +6,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 )
 
 const (
@@ -100,7 +99,7 @@ func (m *Model) View() tea.View {
 		view = overlayView(view, palette, width, height, offsetX, offsetY)
 	}
 
-	content := tea.NewView(zone.Scan(view))
+	content := tea.NewView(m.zones.Scan(view))
 	content.AltScreen = true
 	content.MouseMode = tea.MouseModeAllMotion
 	return content

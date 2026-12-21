@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"charm.land/lipgloss/v2"
-	zone "github.com/steipete/tmuxwatch/internal/zone"
 
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
@@ -66,13 +65,13 @@ func (m *Model) renderTabBar(width int) string {
 		if i == m.activeTab {
 			style = tabActiveStyle
 		}
-		zoneID := fmt.Sprintf("%s###tab:%d", m.zonePrefix, i)
+		zoneID := fmt.Sprintf("tab:%d", i)
 		rendered := style.Render(title)
 		segmentWidth := lipgloss.Width(rendered)
 		if currentWidth > 0 && currentWidth+segmentWidth > targetWidth {
 			flush()
 		}
-		current = append(current, zone.Mark(zoneID, rendered))
+		current = append(current, m.zones.Mark(zoneID, rendered))
 		currentWidth += segmentWidth
 	}
 	flush()
