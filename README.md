@@ -80,7 +80,7 @@ The UI intentionally avoids third-party “magic”; it leans on Bubble Tea + Li
 ## Development Workflow
 The source language minimum remains Go 1.25.12; `go.mod` selects patched Go 1.27.5. CI tests Go 1.26.12 and 1.27.5. Release builds use patched Go 1.26.12 to retain macOS 12 support. Nix builds use the Go compiler provided by the locked Nix package set.
 
-Use the pnpm scripts to mirror the Go tooling:
+Install [gofumpt](https://github.com/mvdan/gofumpt) v0.12.0 and [golangci-lint](https://github.com/golangci/golangci-lint) v2.16.0 on PATH for local checks. CI installs these separately from the application module.
 ```sh
 pnpm format  # gofumpt -w .
 pnpm lint    # golangci-lint run
