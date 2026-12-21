@@ -1,6 +1,6 @@
 # Release Guide
 
-Releases use the shared Go CLI workflow from `openclaw/release-workflows`, pinned to v1.11.8 (`fc49859568b3781af7663bee48c003fd987dc08b`). Dispatch `.github/workflows/release.yml` from the current protected `main` head; the workflow reuses an existing immutable annotated tag or creates one when absent. Pushing a tag does not start a release.
+Releases use the shared Go CLI workflow from `openclaw/release-workflows`, pinned to v1.13.1 (`99313604435007b1bf10d809cf997a12458001e5`). Dispatch `.github/workflows/release.yml` from the current protected `main` head; the workflow reuses an existing immutable annotated tag or creates one when absent. Pushing a tag does not start a release.
 
 ## 1. Prepare and merge
 1. Update `cmd/tmuxwatch/main.go`, `package.json`, `flake.nix`, and the README version example.

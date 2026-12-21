@@ -27,11 +27,9 @@
 
             src = ./.;
 
-            vendorHash = "sha256-+PqwEfWS7eLpyV0eO1B5qvMqFElv/YTHrmJvujF3Y1w=";
+            vendorHash = "sha256-f1xI8kk0Gv4kw1E0omGKkH8iqJSeCAn0BUwcPbfXZUc=";
 
             subPackages = [ "cmd/tmuxwatch" ];
-
-            excludedPackages = [ "tools" ];
 
             meta = with pkgs.lib; {
               description = "Lightweight TUI to watch tmux sessions";

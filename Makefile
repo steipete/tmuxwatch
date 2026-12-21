@@ -1,5 +1,5 @@
-GOFUMPT ?= $(HOME)/go/bin/gofumpt
-GOLANGCI_LINT ?= $(HOME)/go/bin/golangci-lint
+GOFUMPT ?= gofumpt
+GOLANGCI_LINT ?= golangci-lint
 
 .PHONY: fmt lint check
 
