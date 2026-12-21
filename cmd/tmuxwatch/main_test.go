@@ -118,7 +118,7 @@ func TestHelpFlag(t *testing.T) {
 	}
 
 	outputStr := string(output)
-	if !strings.Contains(outputStr, "Usage of") && !strings.Contains(outputStr, "interval") {
+	if !strings.Contains(outputStr, "Usage of") || !strings.Contains(outputStr, "interval") {
 		t.Errorf("expected help output to contain usage information, got: %s", outputStr)
 	}
 }

@@ -1,4 +1,3 @@
-// File cards_test.go covers card header formatting logic.
 package ui
 
 import (
@@ -9,36 +8,18 @@ import (
 	"github.com/steipete/tmuxwatch/internal/tmux"
 )
 
-// TestFormatHeaderOmitsHost ensures pane titles that match the host are hidden.
-func TestFormatHeaderOmitsHost(t *testing.T) {
+func TestHeaderPaneLabel(t *testing.T) {
 	t.Parallel()
-
-	session := tmux.Session{Name: "s", Windows: []tmux.Window{{Name: "win"}}}
-	window := session.Windows[0]
-	pane := tmux.Pane{
-		Title:        "dev-host",
-		LastActivity: time.Now().Add(-time.Minute),
-	}
-
-	got := formatHeader(80, session, window, pane, false, false, false, false, "[x]", "dev-host")
-	if strings.Contains(got, "dev-host") {
-		t.Fatalf("formatHeader should omit host when title matches, got %q", got)
-	}
-}
-
-// TestFormatHeaderKeepsCustomTitle ensures non-host titles remain visible.
-func TestFormatHeaderKeepsCustomTitle(t *testing.T) {
-	t.Parallel()
-
-	session := tmux.Session{Name: "s", Windows: []tmux.Window{{Name: "win"}}}
-	window := session.Windows[0]
-	pane := tmux.Pane{
-		Title:        "npm run dev",
-		LastActivity: time.Now().Add(-time.Minute),
-	}
-
-	got := formatHeader(80, session, window, pane, false, false, false, false, "[x]", "dev-host")
-	if !strings.Contains(got, "npm run dev") {
-		t.Fatalf("formatHeader should keep custom title, got %q", got)
+	for _, tc := range []struct {
+		title   string
+		visible bool
+	}{{"dev-host", false}, {"DEV-HOST", false}, {"npm run dev", true}} {
+		t.Run(tc.title, func(t *testing.T) {
+			pane := tmux.Pane{Title: tc.title, LastActivity: time.Now().Add(-time.Minute)}
+			header := formatHeader(80, tmux.Session{Name: "s"}, tmux.Window{Name: "win"}, pane, false, false, false, false, "[x]", "dev-host")
+			if strings.Contains(header, tc.title) != tc.visible {
+				t.Fatalf("unexpected header %q", header)
+			}
+		})
 	}
 }

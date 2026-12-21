@@ -21,19 +21,32 @@ func TestNewClientMissingTmux(t *testing.T) {
 	}
 }
 
-func TestListSessionsNoServer(t *testing.T) {
+func TestNoServerReturnsEmptySnapshot(t *testing.T) {
 	t.Parallel()
-
-	c := &Client{bin: "tmux", run: func(context.Context, string, ...string) ([]byte, error) {
-		return nil, &exec.ExitError{Stderr: []byte("failed to connect to server")}
+	c := &Client{run: func(context.Context, string, ...string) ([]byte, error) {
+		return nil, &exec.ExitError{Stderr: []byte("no server running")}
 	}}
-
-	sessions, err := c.listSessions(context.Background())
-	if err != nil {
-		t.Fatalf("listSessions returned error: %v", err)
+	snapshot, err := c.Snapshot(t.Context())
+	if err != nil || snapshot.Sessions == nil || len(snapshot.Sessions) != 0 {
+		t.Fatalf("expected an empty session array, got %+v, err %v", snapshot.Sessions, err)
 	}
-	if len(sessions) != 0 {
-		t.Fatalf("expected no sessions, got %d", len(sessions))
+}
+
+func TestSnapshotRejectsMalformedRows(t *testing.T) {
+	t.Parallel()
+	for _, command := range []string{"list-sessions", "list-windows", "list-panes"} {
+		t.Run(command, func(t *testing.T) {
+			c := &Client{run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+				if args[0] == command {
+					return []byte("short row\n"), nil
+				}
+				return nil, nil
+			}}
+			_, err := c.Snapshot(t.Context())
+			if err == nil || !strings.Contains(err.Error(), command+": malformed line") {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }
 
@@ -65,38 +78,6 @@ func TestListSessionsCountsEveryAttachedClient(t *testing.T) {
 	}
 }
 
-func TestListWindowsNoServer(t *testing.T) {
-	t.Parallel()
-
-	c := &Client{bin: "tmux", run: func(context.Context, string, ...string) ([]byte, error) {
-		return nil, &exec.ExitError{Stderr: []byte("no server running")}
-	}}
-
-	windows, err := c.listWindows(context.Background())
-	if err != nil {
-		t.Fatalf("listWindows returned error: %v", err)
-	}
-	if len(windows) != 0 {
-		t.Fatalf("expected no windows, got %d", len(windows))
-	}
-}
-
-func TestListPanesNoServer(t *testing.T) {
-	t.Parallel()
-
-	c := &Client{bin: "tmux", run: func(context.Context, string, ...string) ([]byte, error) {
-		return nil, &exec.ExitError{Stderr: []byte("failed to connect to server")}
-	}}
-
-	panes, err := c.listPanes(context.Background())
-	if err != nil {
-		t.Fatalf("listPanes returned error: %v", err)
-	}
-	if len(panes) != 0 {
-		t.Fatalf("expected no panes, got %d", len(panes))
-	}
-}
-
 func TestSnapshotSharedWindow(t *testing.T) {
 	t.Parallel()
 	c := &Client{run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
@@ -119,8 +100,8 @@ func TestSnapshotSharedWindow(t *testing.T) {
 	if len(snap.Sessions) != 2 {
 		t.Fatalf("sessions: %v", snap.Sessions)
 	}
-	for i, s := range snap.Sessions {
-		if len(s.Windows) != []int{2, 1}[i] {
+	for _, s := range snap.Sessions {
+		if len(s.Windows) != map[string]int{"$0": 2, "$1": 1}[s.ID] {
 			t.Fatalf("%s windows: %v", s.ID, s.Windows)
 		}
 		for _, w := range s.Windows {

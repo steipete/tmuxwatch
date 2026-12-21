@@ -10,6 +10,7 @@ import (
 )
 
 func TestSearchAcceptsTypingAndReopens(t *testing.T) {
+	t.Parallel()
 	for _, entry := range []string{"slash", "ctrl+f", "palette"} {
 		t.Run(entry, func(t *testing.T) {
 			m := NewModel(nil, time.Second, nil, false)
@@ -62,6 +63,7 @@ func TestSearchAcceptsTypingAndReopens(t *testing.T) {
 }
 
 func TestSearchDoesNotForwardToFilteredPane(t *testing.T) {
+	t.Parallel()
 	m := NewModel(nil, time.Second, nil, false)
 	m.sessions = []tmux.Session{{ID: "$0", Name: "first"}, {ID: "$1", Name: "second"}}
 	vp := viewportFor(innerDimension{width: 40, height: 8})
