@@ -19,6 +19,8 @@ tmuxwatch --interval 2s
 tmuxwatch --tmux "$(command -v tmux)" --dump
 ```
 
+Omit `--tmux` to search PATH. An explicit `--tmux` needs a nonblank path. Prefix relative paths starting with a dash with `./`. Snapshots and previews use tmux UTF-8 mode even in the C locale.
+
 The default refresh interval is one second. `--dump` prints the session, window and pane hierarchy as JSON and exits. It omits pane contents. For mouse diagnostics use `--trace-mouse` or simulate a left click with `--debug-click 30,10`.
 
 ## Controls

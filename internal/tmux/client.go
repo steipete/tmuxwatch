@@ -37,7 +37,8 @@ func newClient(tmuxPath string, lookup pathLookup) (*Client, error) {
 }
 
 func runCommand(ctx context.Context, bin string, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, bin, args...).Output()
+	// Without UTF-8 mode tmux replaces tab separators with underscores in the C locale.
+	return exec.CommandContext(ctx, bin, append([]string{"-u"}, args...)...).Output()
 }
 
 func (c *Client) runTmux(ctx context.Context, args ...string) ([]byte, error) {

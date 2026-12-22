@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- Reject blank `--tmux` and `--debug-click` values before starting the dashboard or dumping a snapshot.
+- Preserve tmux field separators in the C locale so snapshots work in minimal shell environments.
+
+### Changed
+- Update go-colorful and go-runewidth while retaining Go 1.25.12.
+
 ## [0.10.4] - 2026-12-21
 
 **Highlights:** Keep keystrokes in the intended session when the list changes, show linked panes in every session, and update the Go toolchain for the GO-2026-7038 security fix.

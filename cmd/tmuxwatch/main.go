@@ -21,41 +21,45 @@ var version = "0.10.4"
 func main() {
 	var (
 		interval   = flag.Duration("interval", time.Second, "tmux poll interval")
-		tmuxBin    = flag.String("tmux", "", "path to tmux binary (defaults to PATH lookup)")
+		tmuxBin    string
 		showVer    = flag.Bool("version", false, "print version and exit")
 		dump       = flag.Bool("dump", false, "print current tmux snapshot as JSON and exit")
-		simulate   = flag.String("debug-click", "", "simulate a mouse left-click at the given coordinates (x,y)")
+		debugMsgs  []tea.Msg
 		traceMouse = flag.Bool("trace-mouse", false, "log mouse hit testing details to stderr")
 	)
+	flag.Func("tmux", "path to tmux binary (defaults to PATH lookup)", func(path string) error {
+		if strings.TrimSpace(path) == "" || strings.HasPrefix(path, "-") {
+			return fmt.Errorf("--tmux requires a binary path (omit it to search PATH)")
+		}
+		tmuxBin = path
+		return nil
+	})
+	flag.Func("debug-click", "simulate a mouse left-click at the given coordinates (x,y)", func(sim string) error {
+		xText, yText, ok := strings.Cut(sim, ",")
+		if !ok || strings.Contains(yText, ",") {
+			return fmt.Errorf("invalid --debug-click value %q (want x,y)", sim)
+		}
+		x, err := strconv.Atoi(strings.TrimSpace(xText))
+		if err != nil {
+			return fmt.Errorf("invalid debug-click x coordinate %q: %w", xText, err)
+		}
+		y, err := strconv.Atoi(strings.TrimSpace(yText))
+		if err != nil {
+			return fmt.Errorf("invalid debug-click y coordinate %q: %w", yText, err)
+		}
+		debugMsgs = []tea.Msg{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}}
+		return nil
+	})
 	flag.Parse()
-
 	if *showVer {
 		fmt.Println("tmuxwatch", version)
 		return
 	}
-
-	var debugMsgs []tea.Msg
-	if sim := strings.TrimSpace(*simulate); sim != "" {
-		parts := strings.Split(sim, ",")
-		if len(parts) != 2 {
-			fmt.Fprintf(os.Stderr, "invalid --debug-click value %q (want x,y)\n", sim)
-			os.Exit(1)
-		}
-		x, err := strconv.Atoi(strings.TrimSpace(parts[0]))
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "invalid debug-click x coordinate %q: %v\n", parts[0], err)
-			os.Exit(1)
-		}
-		y, err := strconv.Atoi(strings.TrimSpace(parts[1]))
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "invalid debug-click y coordinate %q: %v\n", parts[1], err)
-			os.Exit(1)
-		}
-		debugMsgs = append(debugMsgs, tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	if len(debugMsgs) > 0 {
 		*traceMouse = true
 	}
 
-	client, err := tmux.NewClient(*tmuxBin)
+	client, err := tmux.NewClient(tmuxBin)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to set up tmux client: %v\n", err)
 		os.Exit(1)
