@@ -1,6 +1,6 @@
 {
   "name": "tmuxwatch",
-  "version": "0.10.4",
+  "version": "0.10.5",
   "private": true,
   "packageManager": "pnpm@12.30.1",
   "scripts": {

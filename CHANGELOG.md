@@ -2,9 +2,13 @@
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-22
+
+**Highlights:** Restore snapshots in the C locale and catch blank `--tmux` and `--debug-click` values before startup.
+
 ### Fixed
-- Reject blank `--tmux` and `--debug-click` values before starting the dashboard or dumping a snapshot.
 - Preserve tmux field separators in the C locale so snapshots work in minimal shell environments.
+- Reject blank `--tmux` and `--debug-click` values before starting the dashboard or dumping a snapshot.
 
 ### Changed
 - Update go-colorful and go-runewidth while retaining Go 1.25.12.
