@@ -122,3 +122,19 @@ func TestHelpFlag(t *testing.T) {
 		t.Errorf("expected help output to contain usage information, got: %s", outputStr)
 	}
 }
+
+func TestInvalidTargets(t *testing.T) {
+	for _, opt := range []string{"--tmux", "--debug-click"} {
+		for _, args := range [][]string{{opt, ""}, {opt, " \t"}, {opt + "="}, {opt}, {opt, "--dump"}} {
+			for _, mode := range [][]string{nil, {"--dump"}, {"--version"}} {
+				argv := append(mode, args...)
+				cmd := exec.Command(testBinPath, argv...)
+				cmd.Env = []string{"PATH=" + t.TempDir()}
+				out, err := cmd.CombinedOutput()
+				if err == nil || !strings.Contains(string(out), opt[1:]) || strings.Contains(string(out), "tmux client") {
+					t.Errorf("%q: expected flag error, got %v (%s)", argv, err, out)
+				}
+			}
+		}
+	}
+}

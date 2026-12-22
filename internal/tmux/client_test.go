@@ -111,3 +111,14 @@ func TestSnapshotSharedWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandRequestsUTF8(t *testing.T) {
+	echo, err := exec.LookPath("echo")
+	if err != nil {
+		t.Skip("echo unavailable")
+	}
+	out, err := runCommand(t.Context(), echo, "list-sessions", "-F", "a\tb")
+	if err != nil || string(out) != "-u list-sessions -F a\tb\n" {
+		t.Fatalf("expected UTF-8 mode for tab-separated rows, got %q (%v)", out, err)
+	}
+}

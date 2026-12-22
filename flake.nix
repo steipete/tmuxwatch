@@ -27,7 +27,7 @@
 
             src = ./.;
 
-            vendorHash = "sha256-f1xI8kk0Gv4kw1E0omGKkH8iqJSeCAn0BUwcPbfXZUc=";
+            vendorHash = "sha256-zQTI22QKSWZ4WWV9ZGzFBiZ45nH/8zVEAVX1Qp5nMB8=";
 
             subPackages = [ "cmd/tmuxwatch" ];
 
